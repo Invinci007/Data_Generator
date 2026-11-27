@@ -1,0 +1,197 @@
+"""Policy contract and registry. Add a subclass with @register and it appears in the UI and templates."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from typing import TYPE_CHECKING, Any, ClassVar
+
+from ..errors import ConfigError, Issue
+from ..model import Column, TableSpec
+
+if TYPE_CHECKING:
+    from ..environment import Environment
+
+
+@dataclass(frozen=True)
+class Param:
+    name: str
+    type: str  # int, float, str, bool, choice, date, list, dict, column
+    label: str
+    default: Any = None
+    choices: tuple = ()
+
+
+# Handled by the column wrapper in generator.py, valid for every policy.
+COMMON_PARAMS = (
+    Param("null_pct", "float", "Null %", 0.0),
+    Param("unique", "bool", "Unique", False),
+    Param("fixed", "str", "Fixed value", None),
+    Param("prefix", "str", "Prefix", ""),
+    Param("suffix", "str", "Suffix", ""),
+    Param("case", "choice", "Case", "none", ("none", "upper", "lower", "title")),
+    Param("trim", "bool", "Trim to column length", True),
+    Param("entity", "str", "Entity group", "default"),
+)
+COMMON_KEYS = {p.name for p in COMMON_PARAMS} | {"policy"}
+
+REGISTRY: dict[str, type["Policy"]] = {}
+
+
+def register(cls: type["Policy"]) -> type["Policy"]:
+    if not cls.id or cls.id in REGISTRY:
+        raise RuntimeError(f"Policy id {cls.id!r} missing or duplicated")
+    REGISTRY[cls.id] = cls
+    return cls
+
+
+def _coerce(param: Param, value: Any) -> Any:
+    if value is None:
+        return None
+    try:
+        if param.type == "int":
+            return int(value)
+        if param.type == "float":
+            return float(value)
+        if param.type == "bool":
+            if isinstance(value, str):
+                return value.strip().lower() in ("1", "y", "yes", "true", "t")
+            return bool(value)
+    except (TypeError, ValueError) as exc:
+        raise ConfigError(f"Parameter {param.name}: {value!r} is not a valid {param.type}") from exc
+    if param.type == "choice" and param.choices and value not in param.choices:
+        raise ConfigError(f"Parameter {param.name}: {value!r} must be one of {', '.join(map(str, param.choices))}")
+    return value
+
+
+class Policy:
+    id: ClassVar[str] = ""
+    label: ClassVar[str] = ""
+    params: ClassVar[tuple[Param, ...]] = ()
+    entity_kind: ClassVar[str | None] = None  # "person" / "address" / "card" when the value comes from a row entity
+    omit: ClassVar[bool] = False  # True: the column is left out of the insert (database default)
+    renamed: ClassVar[dict[str, str]] = {}  # old parameter name -> new name, for older templates
+
+    def __init__(self, column: Column, config: dict, env: "Environment", table: TableSpec) -> None:
+        self.column = column
+        config = self.upgrade_config(config)
+        self.config = dict(config)
+        self.env = env
+        self.table = table
+        self.group = str(config.get("entity") or "default")
+        unknown = set(config) - COMMON_KEYS - {p.name for p in self.params}
+        if unknown:
+            raise ConfigError(f"{self.id}: unknown parameter(s) {', '.join(sorted(unknown))}")
+        self.p = {p.name: _coerce(p, config.get(p.name, p.default)) for p in self.params}
+        self.setup()
+
+    # --- hooks for subclasses ---------------------------------------------------------
+
+    @classmethod
+    def upgrade_config(cls, config: dict) -> dict:
+        """Old parameter names and values -> current ones (used by the policy and by the UI form)."""
+        return cls.normalise_config({cls.renamed.get(k, k): v for k, v in config.items()})
+
+    @classmethod
+    def normalise_config(cls, config: dict) -> dict:
+        """Translate old parameter values before validation (e.g. issuer 'any' -> network 'mixed')."""
+        return config
+
+    def setup(self) -> None:
+        """Parse parameters; raise ConfigError for anything invalid."""
+
+    def validate(self) -> list[Issue]:
+        return []
+
+    def dependencies(self) -> set[str]:
+        """Other columns (upper case) this policy reads from the row."""
+        return set()
+
+    def max_length(self) -> int | None:
+        return None
+
+    def value_space(self) -> int | None:
+        """Number of distinct values, or None if unknown/unbounded."""
+        return None
+
+    def row_limit(self) -> int | None:
+        """How many rows this policy can produce before it fails whether or not the column is unique, or None."""
+        return None
+
+    def sequence_cut(self, length: int) -> bool:
+        """Would cutting values to length remove the part of a sequence that changes?"""
+        return False
+
+    def start_at(self, row_index: int) -> None:
+        """Parallel generation: continue as if row_index rows came before this chunk."""
+
+    def parallel_problem(self) -> str:
+        """Why this policy needs all rows to be generated by one process; '' when it does not."""
+        return ""
+
+    def unique_across_chunks(self) -> bool:
+        """Do chunks generated apart still never repeat a value?"""
+        return False
+
+    def entity_fits(self, entity) -> bool:
+        """For entity policies: does this entity produce a value that fits the column?"""
+        return True
+
+    def generate(self, row, rng) -> Any:
+        raise NotImplementedError
+
+    # --- helpers --------------------------------------------------------------------------
+
+    def issue(self, level: str, message: str) -> Issue:
+        return Issue(level, message, self.table.name, self.column.name)
+
+    def fits(self, text: str | None) -> bool:
+        return text is None or self.column.length is None or len(text) <= self.column.length
+
+
+def create_policy(column: Column, config: dict, env: "Environment", table: TableSpec) -> Policy:
+    pid = config.get("policy")
+    cls = REGISTRY.get(pid)
+    if cls is None:
+        raise ConfigError(f"Unknown policy {pid!r}; available: {', '.join(sorted(REGISTRY))}")
+    return cls(column, config, env, table)
+
+
+# --- shared date helpers ------------------------------------------------------------------
+
+_RELATIVE = re.compile(r"([+-]\d+)\s*([dmy])")
+
+
+def add_months(d: date, months: int) -> date:
+    total = d.year * 12 + d.month - 1 + months
+    year, month = divmod(total, 12)
+    month += 1
+    for day in (d.day, 30, 29, 28):
+        try:
+            return d.replace(year=year, month=month, day=day)
+        except ValueError:
+            continue
+    raise ValueError(f"Cannot add {months} months to {d}")
+
+
+def parse_date_param(value: Any, env: "Environment") -> date | None:
+    """ISO date, 'reference_date'/'today' (= the template's reference date), or relative: -5y, +30d, -6m."""
+    if value in (None, ""):
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    text = str(value).strip().lower()
+    if text in ("reference_date", "today"):
+        return env.reference_date
+    m = _RELATIVE.fullmatch(text)
+    if m:
+        n, unit = int(m.group(1)), m.group(2)
+        if unit == "d":
+            return env.reference_date + timedelta(days=n)
+        return add_months(env.reference_date, n if unit == "m" else n * 12)
+    try:
+        return date.fromisoformat(text)
+    except ValueError as exc:
+        raise ConfigError(f"{value!r} is not a date (use YYYY-MM-DD, reference_date, or e.g. -5y)") from exc

@@ -1,0 +1,93 @@
+{
+  "template_version": "1.1",
+  "dictionary_profile": "default_IN",
+  "country": "IN",
+  "seed": 20261027,
+  "reference_date": "2026-10-27",
+  "load_mode": "file",
+  "batch_size": 2000,
+  "tables": [
+    {
+      "name": "CORE.CUSTOMER",
+      "rows": 1000,
+      "schema": {
+        "primary_key": ["CUST_ID"],
+        "unique_keys": [["EMAIL"], ["CIF_NO"]],
+        "columns": [
+          {"name": "CUST_ID", "type": "INTEGER", "precision": 10, "nullable": false},
+          {"name": "FIRST_NAME", "type": "STRING", "length": 40, "nullable": false},
+          {"name": "LAST_NAME", "type": "STRING", "length": 40, "nullable": false},
+          {"name": "FULL_NAME", "type": "STRING", "length": 80},
+          {"name": "GENDER", "type": "STRING", "length": 1},
+          {"name": "DOB", "type": "DATE"},
+          {"name": "EMAIL", "type": "STRING", "length": 100},
+          {"name": "MOBILE", "type": "STRING", "length": 15},
+          {"name": "ADDRESS_LINE1", "type": "STRING", "length": 100},
+          {"name": "CITY", "type": "STRING", "length": 50},
+          {"name": "STATE", "type": "STRING", "length": 50},
+          {"name": "PIN_CODE", "type": "STRING", "length": 6},
+          {"name": "AADHAAR_NO", "type": "STRING", "length": 14},
+          {"name": "CIF_NO", "type": "STRING", "length": 13},
+          {"name": "STATUS", "type": "STRING", "length": 10, "nullable": false},
+          {"name": "OPENED_ON", "type": "DATE", "nullable": false},
+          {"name": "CLOSED_ON", "type": "DATE"},
+          {"name": "CREATED_AT", "type": "TIMESTAMP", "nullable": false, "default": "SYSTIMESTAMP"},
+          {"name": "ROW_VERSION", "type": "BINARY", "generated": "rowversion"}
+        ]
+      },
+      "columns": {
+        "CUST_ID":       {"policy": "sequence", "start": 100001},
+        "FIRST_NAME":    {"policy": "first_name", "entity": "customer"},
+        "LAST_NAME":     {"policy": "last_name", "entity": "customer"},
+        "FULL_NAME":     {"policy": "full_name", "entity": "customer", "format": "{first} {last}"},
+        "GENDER":        {"policy": "gender", "entity": "customer"},
+        "DOB":           {"policy": "dob", "entity": "customer", "min_age": 18, "max_age": 75},
+        "EMAIL":         {"policy": "email", "entity": "customer"},
+        "MOBILE":        {"policy": "phone", "country": "from_address", "fallback_country": "IN", "format": "e164"},
+        "ADDRESS_LINE1": {"policy": "address_line1"},
+        "CITY":          {"policy": "city"},
+        "STATE":         {"policy": "state"},
+        "PIN_CODE":      {"policy": "postal_code"},
+        "AADHAAR_NO":    {"policy": "national_id", "formatted": true},
+        "CIF_NO":        {"policy": "regex", "pattern": "CIF[0-9]{3}{{SEQ:7}}"},
+        "STATUS":        {"policy": "value_list", "values": {"ACTIVE": 70, "INACTIVE": 20, "CLOSED": 10}},
+        "OPENED_ON":     {"policy": "date", "min": "-10y", "max": "-1y"},
+        "CLOSED_ON":     {"policy": "dependent_date", "base": "OPENED_ON", "offset_min": 30, "offset_max": 300}
+      },
+      "rules": [
+        {"when": "STATUS != 'CLOSED'", "then": {"CLOSED_ON": {"policy": "constant", "value": null}}}
+      ]
+    },
+    {
+      "name": "CORE.ACCOUNT",
+      "driving_parent": "CORE.CUSTOMER",
+      "children_per_parent": [1, 3],
+      "entity_source": {"customer": "CUST_ID"},
+      "schema": {
+        "primary_key": ["ACCT_NO"],
+        "columns": [
+          {"name": "ACCT_NO", "type": "STRING", "length": 14, "nullable": false},
+          {"name": "CUST_ID", "type": "INTEGER", "precision": 10, "nullable": false},
+          {"name": "HOLDER_NAME", "type": "STRING", "length": 80},
+          {"name": "BRANCH_CODE", "type": "STRING", "length": 5, "nullable": false},
+          {"name": "BALANCE", "type": "DECIMAL", "precision": 15, "scale": 2},
+          {"name": "INTEREST", "type": "DECIMAL", "precision": 15, "scale": 2},
+          {"name": "CARD_NO", "type": "STRING", "length": 19},
+          {"name": "CARD_TYPE", "type": "STRING", "length": 20},
+          {"name": "CARD_CVV", "type": "STRING", "length": 4}
+        ]
+      },
+      "columns": {
+        "CUST_ID":     {"policy": "foreign_key", "ref": "CORE.CUSTOMER.CUST_ID"},
+        "HOLDER_NAME": {"policy": "full_name", "entity": "customer"},
+        "BRANCH_CODE": {"policy": "regex", "pattern": "{{LIST:branches.csv}}"},
+        "ACCT_NO":     {"policy": "regex", "pattern": "{{COL:BRANCH_CODE}}[0-9]{8}{{CHECK:luhn}}"},
+        "BALANCE":     {"policy": "decimal", "min": 0, "max": 500000},
+        "INTEREST":    {"policy": "expression", "expr": "decimal(BALANCE * 0.035, 2)"},
+        "CARD_NO":     {"policy": "card_number", "network": "mixed", "mix": "visa:60,mastercard:30,amex:10"},
+        "CARD_TYPE":   {"policy": "card_type"},
+        "CARD_CVV":    {"policy": "cvv"}
+      }
+    }
+  ]
+}
