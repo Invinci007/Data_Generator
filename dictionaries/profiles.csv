@@ -1,0 +1,4 @@
+profile_id,description,country_code,folder,encoding,delimiter
+default_IN,Default India names and addresses,IN,default_IN,utf-8,","
+default_AE,Default UAE names and addresses,AE,default_AE,utf-8,","
+default_US,Default United States names and addresses,US,default_US,utf-8,","

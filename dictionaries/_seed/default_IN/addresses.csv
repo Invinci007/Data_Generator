@@ -1,0 +1,11 @@
+house_no_min,house_no_max,street,locality,city,state,postal_code,country_code,district,weight
+1,250,MG Road,Shanthala Nagar,Bengaluru,Karnataka,560001,IN,Bengaluru Urban,10
+1,180,Brigade Road,Ashok Nagar,Bengaluru,Karnataka,560025,IN,Bengaluru Urban,8
+1,400,100 Feet Road,Indiranagar,Bengaluru,Karnataka,560038,IN,Bengaluru Urban,9
+1,120,Linking Road,Bandra West,Mumbai,Maharashtra,400050,IN,Mumbai Suburban,9
+1,300,Marine Drive,Churchgate,Mumbai,Maharashtra,400020,IN,Mumbai City,7
+1,200,Anna Salai,Teynampet,Chennai,Tamil Nadu,600018,IN,Chennai,8
+1,150,Rajpath Road,Connaught Place,New Delhi,Delhi,110001,IN,New Delhi,8
+1,220,Banjara Hills Road No 1,Banjara Hills,Hyderabad,Telangana,500034,IN,Hyderabad,7
+1,90,FC Road,Shivajinagar,Pune,Maharashtra,411005,IN,Pune,6
+1,160,Park Street,Mullick Bazar,Kolkata,West Bengal,700016,IN,Kolkata,6

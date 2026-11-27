@@ -1,0 +1,6 @@
+house_no_min,house_no_max,street,locality,city,state,postal_code,country_code,weight
+100,9999,Main Street,Downtown,Springfield,IL,62701,US,8
+10,2500,Oak Avenue,Lincoln Park,Chicago,IL,60614,US,7
+1,1200,Elm Street,Midtown,Austin,TX,78701,US,6
+200,8000,Maple Drive,Capitol Hill,Seattle,WA,98102,US,6
+1,999,Pine Street,Financial District,San Francisco,CA,94104,US,5

@@ -1,0 +1,6 @@
+house_no_min,house_no_max,street,locality,city,state,postal_code,country_code,weight
+1,80,Sheikh Zayed Road,Trade Centre,Dubai,Dubai,,AE,8
+1,60,Al Wasl Road,Jumeirah,Dubai,Dubai,,AE,6
+1,40,Corniche Road,Al Khalidiyah,Abu Dhabi,Abu Dhabi,,AE,6
+1,50,Hamdan Street,Al Markaziyah,Abu Dhabi,Abu Dhabi,,AE,5
+1,30,Al Khan Road,Al Khan,Sharjah,Sharjah,,AE,4
