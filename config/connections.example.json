@@ -1,0 +1,29 @@
+{
+  "UAT_ORACLE": {
+    "db_type": "oracle",
+    "host": "localhost",
+    "port": 1521,
+    "database": "ORCLPDB1",
+    "user": "TDG_USER",
+    "production": false,
+    "options": {"mode": "auto"}
+  },
+  "UAT_DB2": {
+    "db_type": "db2",
+    "host": "localhost",
+    "port": 50000,
+    "database": "TESTDB",
+    "user": "db2inst1",
+    "production": false,
+    "options": {"ssl": false}
+  },
+  "UAT_SQLSERVER": {
+    "db_type": "sqlserver",
+    "host": "localhost",
+    "port": 1433,
+    "database": "TestDB",
+    "user": "tdg_user",
+    "production": false,
+    "options": {"encrypt": true, "trust_server_certificate": true}
+  }
+}

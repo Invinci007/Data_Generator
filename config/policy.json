@@ -1,0 +1,6 @@
+{
+  "allow_production": false,
+  "allow_clear_on_production": false,
+  "allow_disable_constraints": false,
+  "max_rows_per_run": 10000000
+}
