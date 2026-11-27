@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tdg"
+version = "0.1.0"
+description = "Synthetic test data generation tool for Oracle, Db2 and SQL Server"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+oracle = ["oracledb"]
+db2 = ["ibm_db"]
+sqlserver = ["pyodbc"]
+dev = ["pytest"]
+
+[project.scripts]
+tdg = "tdg.tdg:main"
+
+[tool.setuptools.packages.find]
+include = ["tdg*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,8 @@
+# Core engine uses the standard library only.
+pytest>=7
+cryptography     # encrypts the repository password (already installed with oracledb)
+
+# Database drivers (needed from roadmap step 2, adapters):
+# oracledb
+# ibm_db
+# pyodbc
